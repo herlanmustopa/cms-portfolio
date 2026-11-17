@@ -1,3 +1,4 @@
+import { SaveFeedback } from '@/components/ui/ContentState'
 import { projectsApi } from '@/api/projects'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -40,7 +41,7 @@ export function ProjectForm({ project, onSuccess }: Props) {
 
   return (
     <form onSubmit={handleSubmit((d) => mutation.mutate(d as Partial<Project>))} className="space-y-6">
-      <Tabs tabs={[{ id: 'en', label: '🇬🇧 English' }, { id: 'id', label: '🇮🇩 Indonesia' }, { id: 'meta', label: 'Meta & Links' }, { id: 'stack', label: 'Tech Stack' }]}>
+      <Tabs tabs={[{ id: 'en', label: 'English' }, { id: 'id', label: 'Indonesia' }, { id: 'meta', label: 'Meta & Links' }, { id: 'stack', label: 'Tech Stack' }]}>
         {(tab) => (
           <>
             {tab === 'en' && (
@@ -52,7 +53,7 @@ export function ProjectForm({ project, onSuccess }: Props) {
                 <Textarea label="Role (EN)" {...register('roleEn')} rows={3} />
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-medium text-zinc-400">Highlights (EN)</label>
+                    <label className="text-xs font-medium text-muted">Highlights (EN)</label>
                     <Button type="button" size="sm" variant="ghost" onClick={() => addHlEn('')}><Plus size={12} /></Button>
                   </div>
                   <div className="space-y-2">
@@ -74,7 +75,7 @@ export function ProjectForm({ project, onSuccess }: Props) {
                 <Textarea label="Role (ID)" {...register('roleId')} rows={3} />
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <label className="text-xs font-medium text-zinc-400">Highlights (ID)</label>
+                    <label className="text-xs font-medium text-muted">Highlights (ID)</label>
                     <Button type="button" size="sm" variant="ghost" onClick={() => addHlId('')}><Plus size={12} /></Button>
                   </div>
                   <div className="space-y-2">
@@ -96,7 +97,7 @@ export function ProjectForm({ project, onSuccess }: Props) {
                 <Input label="Article Link" {...register('articleLink')} />
                 <div className="flex items-center gap-3">
                   <input type="checkbox" id="inDev" {...register('inDevelopment')} className="rounded" />
-                  <label htmlFor="inDev" className="text-sm text-zinc-300">In Development</label>
+                  <label htmlFor="inDev" className="text-sm text-ink-soft">In Development</label>
                 </div>
                 <Input label="Order" type="number" {...register('order', { valueAsNumber: true })} />
               </div>
@@ -104,16 +105,16 @@ export function ProjectForm({ project, onSuccess }: Props) {
             {tab === 'stack' && (
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <label className="text-xs font-medium text-zinc-400">Tech Stack Items</label>
+                  <label className="text-xs font-medium text-muted">Tech Stack Items</label>
                   <Button type="button" size="sm" variant="ghost" onClick={() => addStack({ name: '', descriptionEn: '', descriptionId: '' })}>
                     <Plus size={12} /> Add
                   </Button>
                 </div>
                 <div className="space-y-4">
                   {stackFields.map((f, i) => (
-                    <div key={f.id} className="rounded-lg border border-zinc-800 p-4 space-y-3">
+                    <div key={f.id} className="rounded-lg border border-line p-4 space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-zinc-500">Tech #{i + 1}</span>
+                        <span className="text-xs text-subtle">Tech #{i + 1}</span>
                         <Button type="button" size="sm" variant="danger" onClick={() => removeStack(i)}><Minus size={12} /></Button>
                       </div>
                       <Input label="Name" {...register(`stack.${i}.name` as never)} />
@@ -128,8 +129,9 @@ export function ProjectForm({ project, onSuccess }: Props) {
         )}
       </Tabs>
 
-      <div className="flex justify-end gap-3 pt-4 border-t border-zinc-800">
-        <Button type="submit" loading={isSubmitting}>
+      <SaveFeedback error={mutation.isError} />
+      <div className="flex justify-end gap-3 pt-4 border-t border-line">
+        <Button type="submit" loading={isSubmitting || mutation.isPending}>
           {isEdit ? 'Save Changes' : 'Create Project'}
         </Button>
       </div>

@@ -1,87 +1,60 @@
 import { projectsApi } from '@/api/projects'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { EmptyState, LoadingState, QueryNotice, SaveFeedback } from '@/components/ui/ContentState'
 import { Modal } from '@/components/ui/Modal'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Folder, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { Project } from '@/types'
 import { ProjectForm } from './ProjectForm'
 
 export default function ProjectsPage() {
   const qc = useQueryClient()
-  const { data: projects = [], isLoading } = useQuery({ queryKey: ['projects'], queryFn: projectsApi.list })
+  const query = useQuery({ queryKey: ['projects'], queryFn: projectsApi.list })
+  const projects = query.data ?? []
+  const [params, setParams] = useSearchParams()
   const [editing, setEditing] = useState<Project | null | 'new'>(null)
-
-  const deleteMutation = useMutation({
-    mutationFn: projectsApi.remove,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('all')
+  const selected = editing ?? (params.has('new') ? 'new' : projects.find(project => project.id === params.get('edit')) ?? null)
+  const close = () => { setEditing(null); setParams({}, { replace: true }) }
+  const deleteMutation = useMutation({ mutationFn: projectsApi.remove, onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }) })
+  const filtered = projects.filter(project => {
+    const matches = `${project.titleEn} ${project.categoryEn} ${project.stack.map(item => item.name).join(' ')}`.toLowerCase().includes(search.toLowerCase())
+    return matches && (status === 'all' || (status === 'development' ? project.inDevelopment : !project.inDevelopment))
   })
-
   return (
     <div>
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-100">Projects</h1>
-          <p className="text-sm text-zinc-500 mt-0.5">{projects.length} project terdaftar</p>
+      <PageHeader title="Projects" description="A collection of the things you've brought to life." action={<Button onClick={() => setEditing('new')}><Plus size={15} />New Project</Button>} />
+      <QueryNotice error={query.isError} retry={() => { void query.refetch() }} />
+      <SaveFeedback error={deleteMutation.isError} />
+      <div className="ui-card !p-0 overflow-hidden">
+        <div className="list-toolbar">
+          <label className="search-input"><Search size={16} /><input aria-label="Search projects" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search projects…" /></label>
+          <div className="flex items-center gap-3"><span className="text-[11px] text-subtle">{projects.length} projects</span><select aria-label="Filter project status" className="filter-select" value={status} onChange={event => setStatus(event.target.value)}><option value="all">All statuses</option><option value="completed">Completed</option><option value="development">In development</option></select></div>
         </div>
-        <Button onClick={() => setEditing('new')} className="gap-2">
-          <Plus size={16} /> New Project
-        </Button>
+        {query.isLoading ? <LoadingState /> : !query.isError && filtered.map(project => (
+          <div key={project.id} className="project-list-row">
+            {project.image ? <img src={project.image} alt={project.titleEn} className="project-thumb" loading="lazy" /> : <div className="project-thumb project-thumb-placeholder"><Folder size={25} strokeWidth={1.5} /></div>}
+            <div className="flex-1 min-w-[110px]">
+              <button className="text-sm font-semibold text-ink-strong text-left hover:text-accent" onClick={() => setEditing(project)}>{project.titleEn}</button>
+              <p className="text-[11px] text-subtle mt-1">{project.categoryEn}</p>
+              <div className="flex gap-1 mt-3 flex-wrap">{project.stack.slice(0, 4).map(item => <Badge key={item.name}>{item.name}</Badge>)}{project.stack.length > 4 && <Badge>+{project.stack.length - 4}</Badge>}</div>
+            </div>
+            <div className="project-row-actions">
+              <Badge variant={project.inDevelopment ? 'warning' : 'success'}>{project.inDevelopment ? 'In development' : 'Completed'}</Badge>
+              <Button variant="ghost" size="sm" aria-label={`Edit ${project.titleEn}`} onClick={() => setEditing(project)}><Pencil size={14} /></Button>
+              <Button variant="ghost" size="sm" aria-label={`Delete ${project.titleEn}`} disabled={deleteMutation.isPending} className="hover:!text-red-400" onClick={() => { if (confirm('Hapus project ini?')) deleteMutation.mutate(project.id) }}><Trash2 size={14} /></Button>
+            </div>
+          </div>
+        ))}
+        {!query.isLoading && !query.isError && !filtered.length && <EmptyState icon={Folder} title={projects.length ? 'No matching projects.' : 'Good work deserves a place.'} description={projects.length ? 'Try a different keyword or change the status filter.' : 'Add your first project and start telling the story behind your work.'} action={projects.length ? <Button variant="secondary" onClick={() => { setSearch(''); setStatus('all') }}>Clear filters</Button> : <Button onClick={() => setEditing('new')}><Plus size={14} />Add your first project</Button>} />}
       </div>
-
-      {isLoading ? (
-        <div className="text-zinc-500 text-sm">Loading...</div>
-      ) : (
-        <div className="space-y-3">
-          {projects.map((p) => (
-            <div key={p.id} className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-              <img src={p.image} alt={p.titleEn} className="w-20 h-14 object-cover rounded-lg bg-zinc-800 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <p className="font-medium text-zinc-100 truncate">{p.titleEn}</p>
-                  {p.inDevelopment && <Badge variant="warning">In Dev</Badge>}
-                </div>
-                <p className="text-xs text-zinc-500 truncate">{p.categoryEn}</p>
-                <div className="flex gap-1 mt-2 flex-wrap">
-                  {p.stack.slice(0, 4).map((s) => (
-                    <span key={s.name} className="text-xs bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded">{s.name}</span>
-                  ))}
-                  {p.stack.length > 4 && <span className="text-xs text-zinc-600">+{p.stack.length - 4}</span>}
-                </div>
-              </div>
-              <div className="flex gap-2 shrink-0">
-                <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>
-                  <Pencil size={14} />
-                </Button>
-                <Button
-                  variant="danger" size="sm"
-                  onClick={() => { if (confirm('Hapus project ini?')) deleteMutation.mutate(p.id) }}
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </div>
-            </div>
-          ))}
-          {!projects.length && (
-            <div className="text-center py-16 text-zinc-500">
-              <p className="mb-4">Belum ada project</p>
-              <Button onClick={() => setEditing('new')}><Plus size={16} /> Tambah Project</Button>
-            </div>
-          )}
-        </div>
-      )}
-
-      <Modal
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={editing === 'new' ? 'New Project' : `Edit: ${(editing as Project)?.titleEn}`}
-        size="xl"
-      >
-        <ProjectForm
-          project={editing === 'new' ? undefined : (editing as Project)}
-          onSuccess={() => { setEditing(null); qc.invalidateQueries({ queryKey: ['projects'] }) }}
-        />
+      <Modal open={selected !== null} onClose={close} title={selected === 'new' ? 'New Project' : `Edit: ${selected?.titleEn ?? ''}`} size="xl">
+        <ProjectForm key={selected === 'new' ? 'new' : selected?.id} project={selected === 'new' ? undefined : selected ?? undefined} onSuccess={() => { close(); void qc.invalidateQueries({ queryKey: ['projects'] }) }} />
       </Modal>
     </div>
   )

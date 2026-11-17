@@ -1,34 +1,35 @@
-import { cn } from '@/lib/utils'
-import { useState } from 'react'
-
+import { useId, useRef, useState } from 'react'
 interface Tab { id: string; label: string }
-interface TabsProps {
-  tabs: Tab[]
-  children: (activeTab: string) => React.ReactNode
-  defaultTab?: string
-}
-
-export function Tabs({ tabs, children, defaultTab }: TabsProps) {
+export function Tabs({ tabs, children, defaultTab }: {
+  tabs: Tab[]; children: (activeTab: string) => React.ReactNode; defaultTab?: string
+}) {
   const [active, setActive] = useState(defaultTab ?? tabs[0]?.id)
+  const groupId = useId()
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   return (
     <div>
-      <div className="flex gap-1 border-b border-zinc-800 mb-5">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActive(t.id)}
-            className={cn(
-              'px-4 py-2 text-sm font-medium transition-colors -mb-px border-b-2',
-              active === t.id
-                ? 'text-violet-400 border-violet-500'
-                : 'text-zinc-500 border-transparent hover:text-zinc-300',
-            )}
-          >
-            {t.label}
+      <div className="ui-tabs" role="tablist" aria-label="Content language and settings">
+        {tabs.map((tab, i) => (
+          <button key={tab.id} ref={(el) => { tabRefs.current[i] = el }} type="button"
+            role="tab" id={`${groupId}-${tab.id}`} aria-controls={`${groupId}-panel`}
+            aria-selected={active === tab.id} tabIndex={active === tab.id ? 0 : -1}
+            onClick={() => setActive(tab.id)} className="ui-tab"
+            onKeyDown={(event) => {
+              let next = i
+              if (event.key === 'ArrowRight') next = (i + 1) % tabs.length
+              else if (event.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length
+              else if (event.key === 'Home') next = 0
+              else if (event.key === 'End') next = tabs.length - 1
+              else return
+              event.preventDefault()
+              setActive(tabs[next].id)
+              tabRefs.current[next]?.focus()
+            }}>
+            {tab.label}
           </button>
         ))}
       </div>
-      {children(active)}
+      <div id={`${groupId}-panel`} role="tabpanel" aria-labelledby={`${groupId}-${active}`}>{children(active)}</div>
     </div>
   )
 }

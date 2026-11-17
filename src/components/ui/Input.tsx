@@ -1,28 +1,18 @@
 import { cn } from '@/lib/utils'
-import { forwardRef, type InputHTMLAttributes } from 'react'
-
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  label?: string
-  error?: string
-}
-
+import { forwardRef, useId, type InputHTMLAttributes } from 'react'
+interface InputProps extends InputHTMLAttributes<HTMLInputElement> { label?: string; error?: string }
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, className, ...props }, ref) => (
-    <div className="flex flex-col gap-1.5">
-      {label && <label className="text-xs font-medium text-zinc-400">{label}</label>}
-      <input
-        ref={ref}
-        className={cn(
-          'w-full rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500',
-          'focus:outline-none focus:ring-2 focus:ring-violet-500/50 focus:border-violet-500',
-          'disabled:opacity-50',
-          error && 'border-red-500 focus:ring-red-500/50',
-          className,
-        )}
-        {...props}
-      />
-      {error && <p className="text-xs text-red-400">{error}</p>}
-    </div>
-  ),
+  ({ label, error, className, id, ...props }, ref) => {
+    const generatedId = useId()
+    const inputId = id ?? generatedId
+    return (
+      <div className="field">
+        {label && <label htmlFor={inputId} className="field-label">{label}</label>}
+        <input ref={ref} id={inputId} aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined}
+          className={cn('field-control', className)} {...props} />
+        {error && <p id={`${inputId}-error`} className="field-error" role="alert">{error}</p>}
+      </div>
+    )
+  },
 )
 Input.displayName = 'Input'

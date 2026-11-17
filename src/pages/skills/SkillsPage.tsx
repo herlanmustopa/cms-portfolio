@@ -1,16 +1,17 @@
+import { EmptyState, LoadingState, QueryNotice, SaveFeedback } from '@/components/ui/ContentState'
 import { skillsApi } from '@/api/content'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import type { Skill } from '@/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Minus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Layers, Minus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 
 export default function SkillsPage() {
   const qc = useQueryClient()
-  const { data: items = [] } = useQuery({ queryKey: ['skills'], queryFn: skillsApi.list })
+  const { data: items = [], isLoading, isError, refetch } = useQuery({ queryKey: ['skills'], queryFn: skillsApi.list })
   const [editing, setEditing] = useState<Skill | null | 'new'>(null)
 
   const deleteMutation = useMutation({
@@ -20,24 +21,27 @@ export default function SkillsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-zinc-100">Skills / Expertise</h1>
+      <div className="page-header">
+        <div><h1 className="page-title">Skills / Expertise</h1><p className="page-description">The tools and technologies behind your work.</p></div>
         <Button onClick={() => setEditing('new')}><Plus size={16} /> Add Category</Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <QueryNotice error={isError} retry={() => { void refetch() }} /><SaveFeedback error={deleteMutation.isError} />
+      {isLoading && <LoadingState />}
+      {!isLoading && !isError && !items.length && <div className="ui-card"><EmptyState icon={Layers} title="Your expertise, organized." description="Group your skills into categories to show what you bring to the table." action={<Button onClick={() => setEditing('new')}><Plus size={14} />Add your first category</Button>} /></div>}
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => (
-          <div key={item.id} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center justify-between mb-3">
-              <p className="font-medium text-zinc-100">{item.categoryEn}</p>
+          <div key={item.id} className="content-entry">
+            <div className="flex items-start justify-between mb-5 gap-3">
+              <div><span className="avatar mb-5"><Layers size={17} /></span><p className="text-sm font-semibold text-ink-strong">{item.categoryEn}</p><p className="text-[10px] text-subtle mt-1">{item.items.length} skills</p></div>
               <div className="flex gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setEditing(item)}><Pencil size={13} /></Button>
-                <Button variant="danger" size="sm" onClick={() => { if (confirm('Hapus?')) deleteMutation.mutate(item.id) }}><Trash2 size={13} /></Button>
+                <Button variant="ghost" size="sm" aria-label={`Edit ${item.categoryEn}`} onClick={() => setEditing(item)}><Pencil size={13} /></Button>
+                <Button variant="ghost" size="sm" aria-label={`Delete ${item.categoryEn}`} disabled={deleteMutation.isPending} onClick={() => { if (confirm('Hapus?')) deleteMutation.mutate(item.id) }}><Trash2 size={13} /></Button>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {item.items.map((s) => (
-                <span key={s} className="text-xs bg-zinc-800 text-zinc-400 px-2 py-0.5 rounded">{s}</span>
+                <span key={s} className="ui-badge">{s}</span>
               ))}
             </div>
           </div>
@@ -70,20 +74,21 @@ function SkillForm({ item, onSuccess }: { item?: Skill; onSuccess: () => void })
       <Input label="Category (ID)" {...register('categoryId')} />
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-medium text-zinc-400">Skill Items</label>
-          <Button type="button" size="sm" variant="ghost" onClick={() => append('')}><Plus size={12} /></Button>
+          <label className="text-xs font-medium text-muted">Skill Items</label>
+          <Button type="button" size="sm" variant="ghost" aria-label="Add skill" onClick={() => append('')}><Plus size={12} /></Button>
         </div>
         <div className="space-y-2">
           {fields.map((f, i) => (
             <div key={f.id} className="flex gap-2">
               <Input {...register(`items.${i}` as never)} className="flex-1" placeholder="e.g. React" />
-              <Button type="button" size="sm" variant="danger" onClick={() => remove(i)}><Minus size={12} /></Button>
+              <Button type="button" size="sm" variant="danger" aria-label={`Remove skill ${i + 1}`} onClick={() => remove(i)}><Minus size={12} /></Button>
             </div>
           ))}
         </div>
       </div>
       <Input label="Order" type="number" {...register('order', { valueAsNumber: true })} />
-      <div className="flex justify-end"><Button type="submit" loading={isSubmitting}>{item ? 'Save' : 'Create'}</Button></div>
+      <SaveFeedback error={mutation.isError} />
+      <div className="flex justify-end"><Button type="submit" loading={isSubmitting || mutation.isPending}>{item ? 'Save' : 'Create'}</Button></div>
     </form>
   )
 }
