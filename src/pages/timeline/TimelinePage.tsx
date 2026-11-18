@@ -6,10 +6,11 @@ import { Modal } from '@/components/ui/Modal'
 import { Textarea } from '@/components/ui/Textarea'
 import { Tabs } from '@/components/ui/Tabs'
 import type { Timeline } from '@/types'
+import { formatCareerDates, parseCareerDates } from '@/lib/career-dates'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 
 export default function TimelinePage() {
   const qc = useQueryClient()
@@ -62,23 +63,51 @@ export default function TimelinePage() {
 }
 
 function TimelineForm({ item, onSuccess }: { item?: Timeline; onSuccess: () => void }) {
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm({ defaultValues: item })
+  const initialDates = parseCareerDates(item?.dateEn || item?.dateId)
+  const { register, handleSubmit, control, getValues, formState: { isSubmitting, errors, dirtyFields } } = useForm({
+    defaultValues: { ...item, ...initialDates },
+  })
+  const startMonth = useWatch({ control, name: 'startMonth' })
+  const isCurrent = useWatch({ control, name: 'isCurrent' })
   const mutation = useMutation({
     mutationFn: (d: Partial<Timeline>) => item ? timelineApi.update(item.id, d) : timelineApi.create(d),
     onSuccess,
   })
   return (
-    <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
+    <form onSubmit={handleSubmit(({ startMonth, endMonth, isCurrent, ...data }) => {
+      const datesChanged = dirtyFields.startMonth || dirtyFields.endMonth || dirtyFields.isCurrent
+      const dates = item && !datesChanged
+        ? { dateEn: item.dateEn, dateId: item.dateId }
+        : formatCareerDates(startMonth, endMonth, isCurrent)
+      mutation.mutate({ ...data, ...dates })
+    })} className="space-y-4">
       <Tabs tabs={[{ id: 'en', label: 'English' }, { id: 'id', label: 'Indonesia' }]}>
         {(tab) => (
           <div key={tab} className="space-y-4">
             <Input label="Title" {...register(tab === 'en' ? 'titleEn' : 'titleId')} />
             {tab === 'en' && <Input label="Company" {...register('company')} />}
-            <Input label="Date Range" {...register(tab === 'en' ? 'dateEn' : 'dateId')} placeholder="Jan 2023 — Present" />
             <Textarea label="Description" {...register(tab === 'en' ? 'descriptionEn' : 'descriptionId')} rows={4} />
           </div>
         )}
       </Tabs>
+      <fieldset className="space-y-4 rounded-lg border border-line p-4">
+        <legend className="px-1 text-xs font-medium text-ink-soft">Date Range</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input label="Start date" type="month" required
+            {...register('startMonth', { required: 'Pilih bulan dan tahun mulai.', deps: ['endMonth'] })}
+            error={errors.startMonth?.message} />
+          <Input label="End date" type="month" min={startMonth || undefined} disabled={isCurrent} required={!isCurrent}
+            {...register('endMonth', {
+              validate: value => getValues('isCurrent') || (!!value && value >= getValues('startMonth')) || 'Tanggal selesai harus sama atau setelah tanggal mulai.',
+            })}
+            error={!isCurrent ? errors.endMonth?.message : undefined} />
+        </div>
+        <label className="flex items-center gap-2.5 text-xs text-muted">
+          <input type="checkbox" {...register('isCurrent', { deps: ['endMonth'] })} />
+          I currently work here
+        </label>
+        <p className="text-xs text-subtle">Pilih bulan dan tahun. Rentang tanggal untuk kedua bahasa dibuat otomatis.</p>
+      </fieldset>
       <Input label="Order" type="number" {...register('order', { valueAsNumber: true })} />
       <SaveFeedback error={mutation.isError} />
       <div className="flex justify-end pt-2">
