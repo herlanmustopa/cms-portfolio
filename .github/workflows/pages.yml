@@ -1,0 +1,59 @@
+name: Deploy Portfolio CMS to Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: npm ci
+      - name: Build Vite for the Pages URL
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.herlanmustopa.com/api' }}
+        run: npm run build -- --base="$BASE_PATH/"
+      - name: Support direct links and reloads on GitHub Pages
+        run: |
+          # Pages has no SPA rewrite rule. Serve the same entry point for each route.
+          for route in login projects timeline skills testimonials about contact media; do
+            mkdir -p "dist/$route"
+            cp dist/index.html "dist/$route/index.html"
+          done
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

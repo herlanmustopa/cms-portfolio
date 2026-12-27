@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { sessionTokens } from '@/lib/sessionTokens'
 import type { AuthUser } from '@/types'
 
 interface AuthState {
@@ -10,14 +11,13 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
-  isAuthenticated: !!localStorage.getItem('accessToken'),
+  isAuthenticated: !!sessionTokens.access(),
   setAuth: (user, accessToken, refreshToken) => {
-    localStorage.setItem('accessToken', accessToken)
-    localStorage.setItem('refreshToken', refreshToken)
+    sessionTokens.save(accessToken, refreshToken)
     set({ user, isAuthenticated: true })
   },
   logout: () => {
-    localStorage.clear()
+    sessionTokens.clear()
     set({ user: null, isAuthenticated: false })
   },
 }))
